@@ -24,13 +24,21 @@ Chrome. No network, no build step.
   **wheel / W/S / Shift-drag** — weight
 - **Space** or click the sheet — throw
 - **Hold S or mouse** while your stone runs — sweep it straighter/farther
-- **P** pause · **R** restart · **H** help · **M** mute · **T** AI difficulty
+- **P** pause · **R** restart · **H** help (pauses play) · **M** mute ·
+  **T** AI difficulty — a new player starts against ROOKIE; CLUB is one
+  T press away, PRO two
 
 Rules wired in: only the closest team scores; hammer passes to the
 non-scorer and a blank end keeps it; hog-line removal; back/side out;
-free-guard-zone protection for the first four deliveries (guard restored,
-delivered stone removed). The AI simulates candidate draws, guards and
-takeouts with the real physics and calls the best.
+free-guard-zone protection for the first four deliveries — a guard
+merely shifted inside the gold zone is legal, but removing it from the
+zone restores the layout and removes the delivered stone. The gold tint
+is drawn from the same geometry the rule judges by, the scoreboard
+grows a column for extra ends, and the HUD meters always name whose
+shot they describe. The AI simulates candidate draws, guards and
+takeouts with the real physics and calls the best it can judge:
+ROOKIE weighs few candidates with a beginner's judgment and release
+error, CLUB and PRO rank exactly.
 
 ## Layout
 
