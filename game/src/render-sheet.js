@@ -3,7 +3,7 @@
 // hack, brooms and the skip, then stones, brush trail and aim preview.
 
 import { SHEET, ICE, HOUSE, RINGS, HACK_X, HOG_X, TEE_X, BACK_X, CENTER_Y,
-         STONE_R, COL, TEAMS, RINK } from './config.js';
+         STONE_R, COL, TEAMS, RINK, FGZ } from './config.js';
 
 export function label(ctx, text, x, y, size, color = COL.ink, align = 'left', weight = 700) {
   ctx.fillStyle = color;
@@ -11,6 +11,14 @@ export function label(ctx, text, x, y, size, color = COL.ink, align = 'left', we
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x, y);
+}
+
+// Is a stone centre at (x, y) on the gold tint? Same FGZ geometry the
+// tint is drawn from and rules.js judges by; selftest grids the sheet
+// and checks tint and rule agree everywhere.
+export function fgzTintContains(x, y) {
+  return x > FGZ.x0 && x < FGZ.x1 && y >= ICE.y && y <= ICE.y + ICE.h &&
+    Math.hypot(x - HOUSE.x, y - HOUSE.y) > FGZ.clearR;
 }
 
 function rr(ctx, x, y, w, h, r) {
@@ -73,9 +81,14 @@ function drawIce(ctx) {
   }
   label(ctx, 'TEE', TEE_X, ICE.y + ICE.h - 20, 17, '#4a7089', 'center', 800);
   label(ctx, 'BACK', BACK_X - 6, ICE.y + 22, 17, '#4a7089', 'right', 800);
-  // Free-guard-zone tint between hog and house.
+  // Free-guard-zone tint: exactly the rule zone from config FGZ — the
+  // hog-to-tee strip with a clearR disc cut out around the button, so a
+  // guard centre on gold is protected and one off gold is not.
   ctx.fillStyle = 'rgba(242,181,68,0.10)';
-  ctx.fillRect(HOG_X + 4, ICE.y + 8, TEE_X - HOUSE.r - HOG_X - 8, ICE.h - 16);
+  ctx.beginPath();
+  ctx.rect(FGZ.x0, ICE.y, FGZ.x1 - FGZ.x0, ICE.h);
+  ctx.arc(HOUSE.x, HOUSE.y, FGZ.clearR, 0, 7);
+  ctx.fill('evenodd');
   label(ctx, 'FREE GUARD ZONE', (HOG_X + TEE_X - HOUSE.r) / 2, ICE.y + ICE.h - 20,
     17, '#9a7414', 'center', 800);
 }

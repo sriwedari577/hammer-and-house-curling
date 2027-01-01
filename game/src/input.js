@@ -23,6 +23,7 @@ export function attachInput(canvas, holder) {
 
   canvas.addEventListener('mousemove', (e) => {
     const s = state(), p = toGame(e);
+    if (s.help) return;                 // help overlay freezes play
     if (s.phase === 'aim' && p.x > HACK_X + 60 && p.x < SHEET.x + SHEET.w) {
       s.aimAngle = Math.max(-0.30, Math.min(0.30,
         Math.atan2(p.y - CENTER_Y, p.x - HACK_X)));
@@ -38,6 +39,7 @@ export function attachInput(canvas, holder) {
   canvas.addEventListener('mousedown', (e) => {
     initAudio();
     const s = state(), p = toGame(e);
+    if (s.help) return;                 // help overlay freezes play
     for (const r of CALL_RECTS) {
       if (inRect(p, r) && s.phase === 'aim') { setCall(s, r.call); return; }
     }
@@ -55,6 +57,7 @@ export function attachInput(canvas, holder) {
 
   canvas.addEventListener('wheel', (e) => {
     const s = state();
+    if (s.help) return;                 // help overlay freezes play
     if (s.phase !== 'aim') return;
     e.preventDefault();
     s.weight = clampWeight(s.weight - Math.sign(e.deltaY) * 4);
@@ -64,8 +67,9 @@ export function attachInput(canvas, holder) {
   window.addEventListener('keydown', (e) => {
     initAudio();
     const s = state(), k = e.key.toLowerCase();
-    if (k === 'p') s.paused = !s.paused;
-    else if (k === 'h') s.help = !s.help;
+    if (k === 'h') s.help = !s.help;
+    else if (s.help) return;            // help overlay freezes play
+    else if (k === 'p') s.paused = !s.paused;
     else if (k === 'm') { s.muted = !s.muted; setMuted(s.muted); }
     else if (k === 't') s.difficulty = (s.difficulty + 1) % 3;
     else if (k === 'r') holder.state = newMatch();

@@ -38,6 +38,14 @@ export function setMuted(m) {
   if (master) master.gain.value = m ? 0 : 0.8;
 }
 
+// What the beds should sound like for a match state: help and pause
+// freeze the slide, so the rumble (and brush) freeze with it.
+export function slideAudioState(state, speed) {
+  const frozen = state.help || state.paused;
+  return { sliding: state.phase === 'slide' && !frozen, speed,
+    sweeping: state.sweeping && !frozen };
+}
+
 // Continuous beds, driven each frame from the match state.
 export function updateAudio({ sliding, speed, sweeping }) {
   if (!ctx) return;

@@ -8,7 +8,7 @@ import { drawSheet } from './render-sheet.js';
 import { drawBackground, drawHud } from './render-hud.js';
 import { attachInput } from './input.js';
 import { stagedState } from './staging.js';
-import { updateAudio, playClick, playChime, playRelease } from './audio.js';
+import { updateAudio, slideAudioState, playClick, playChime, playRelease } from './audio.js';
 import { speedOf } from './physics.js';
 
 const canvas = document.getElementById('game');
@@ -43,8 +43,7 @@ if (staged) {
       else if (e.type === 'release') playRelease();
     }
     const delivered = s.stones.find((v) => v.id === s.deliveredId);
-    updateAudio({ sliding: s.phase === 'slide',
-      speed: delivered ? speedOf(delivered) : 0, sweeping: s.sweeping });
+    updateAudio(slideAudioState(s, delivered ? speedOf(delivered) : 0));
     draw();
     requestAnimationFrame(frame);
   };

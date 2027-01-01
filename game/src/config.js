@@ -27,6 +27,14 @@ export const STONE_R = 17;
 export const ENDS = 8;
 export const STONES_PER_TEAM = 6;                 // 12 stones an end
 export const FREE_GUARD_DELIVERIES = 4;           // FGZ protects first 4
+// Free guard zone geometry, shared by rules.js (legality) and
+// render-sheet.js (the gold tint) so the picture is the rule: a stone
+// centre between hog and tee lines, farther than clearR from the button.
+export const FGZ = { x0: HOG_X, x1: TEE_X, clearR: HOUSE.r + STONE_R };
+// Slide pacing: physics time runs this fast while a stone slides, so a
+// draw takes ~3.5s of wall time instead of ~4.7s. Spatial physics (where
+// stones stop, sweep effect, preview, AI simulation) is unchanged.
+export const SLIDE_TIME_SCALE = 1.35;
 
 // Physics, in pixels and seconds. Friction is a constant deceleration;
 // curl is a lateral acceleration that grows as the stone slows, which is
@@ -69,11 +77,16 @@ export const COL = {
   board: '#1d425f', boardAlt: '#265273',
 };
 
+// Difficulty is release error (noise), how many candidate shots the skip
+// weighs, how often it sweeps, and judgment error (choiceNoise: how far
+// its ranking of candidates can stray from the true best). A new player
+// starts against ROOKIE; CLUB is one T press away, PRO two.
 export const DIFFICULTIES = [
-  { name: 'ROOKIE', noise: 14, candidates: 14, sweepChance: 0.25 },
-  { name: 'CLUB',   noise: 7,  candidates: 26, sweepChance: 0.55 },
-  { name: 'PRO',    noise: 3,  candidates: 44, sweepChance: 0.85 },
+  { name: 'ROOKIE', noise: 22, candidates: 5,  sweepChance: 0.15, choiceNoise: 9 },
+  { name: 'CLUB',   noise: 7,  candidates: 26, sweepChance: 0.55, choiceNoise: 0 },
+  { name: 'PRO',    noise: 3,  candidates: 44, sweepChance: 0.85, choiceNoise: 0 },
 ];
+export const DEFAULT_DIFFICULTY = 0;              // ROOKIE for a new player
 
 export const TITLE = 'HAMMER & HOUSE';
 export const SUBTITLE = '8 ENDS · 12 STONES AN END · SWEEPING HOLDS THE LINE';

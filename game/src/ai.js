@@ -64,7 +64,7 @@ function candidates(stones, team, limit) {
   }
   // Interleave by call so a small candidate budget (ROOKIE) still
   // considers draws, guards and takeouts, never draws alone.
-  const cap = Math.max(limit, 12);
+  const cap = Math.max(limit, 3);
   const byCall = { draw: [], guard: [], takeout: [] };
   for (const c of list) byCall[c.call].push(c);
   const mixed = [];
@@ -85,6 +85,9 @@ export function chooseShot({ stones, team, deliveryIndex, difficulty = 1, rng })
     const stone = releaseStone(team, c.aimAngle, c.weight, c.curl);
     const res = simulateShot(stones, stone, { sweep: rng.next() < diff.sweepChance });
     let value = evaluate(res.stones, team);
+    // A weaker skip misjudges which candidate is best (ROOKIE only;
+    // CLUB/PRO rank exactly, choiceNoise 0).
+    if (diff.choiceNoise) value += rng.jitter(diff.choiceNoise);
     // Late in an end, removing their shot rock beats freezing onto it:
     // a tap can leave the rock counting, a takeout cannot.
     const foeShot = stones.some((s) => s.team !== team && inHouse(s));

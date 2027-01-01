@@ -3,7 +3,8 @@
 // applying the rules when a delivery comes to rest. Rendering reads this
 // state; input.js mutates the aim fields; physics.js moves the stones.
 
-import { CALLS, ENDS, STONES_PER_TEAM, DIFFICULTIES, TEE_X, CENTER_Y, HACK_X } from './config.js';
+import { CALLS, ENDS, STONES_PER_TEAM, DIFFICULTIES, DEFAULT_DIFFICULTY,
+         SLIDE_TIME_SCALE, TEE_X, CENTER_Y, HACK_X } from './config.js';
 import { releaseStone, stepStones, anyMoving, simulateShot, cloneStones, speedOf } from './physics.js';
 import { scoreEnd, nextHammer, hogViolation, freeGuardViolation,
          applyFreeGuardRestore, throwerFor, otherTeam } from './rules.js';
@@ -14,9 +15,9 @@ export function newMatch(seed = Date.now() % 2147483647) {
   const state = {
     rng: makeRng(seed), stones: [], end: 1, hammer: 'crimson',
     delivery: 0, phase: 'aim', score: { crimson: 0, teal: 0 },
-    endScores: [], call: 'draw', aimAngle: 0, weight: 256, curl: 0.55,
+    endScores: [], call: 'draw', playerCall: 'draw', aimAngle: 0, weight: 256, curl: 0.55,
     sweeping: false, sweepHeld: false, trail: [], banner: '', message: '',
-    difficulty: 1, paused: false, help: false, muted: false,
+    difficulty: DEFAULT_DIFFICULTY, paused: false, help: false, muted: false,
     counting: [], aiTimer: 0, aiShot: null, aiSweeps: false,
     deliveredId: -1, preStones: [], preview: [], events: [], time: 0,
     lastCall: '', winner: null,
@@ -27,11 +28,14 @@ export function newMatch(seed = Date.now() % 2147483647) {
 
 export const thrower = (state) => throwerFor(state.delivery, state.hammer);
 export const isPlayerTurn = (state) => thrower(state) === 'crimson';
+// Stones not yet delivered. The stone currently sliding has been
+// delivered, so it no longer counts as left; the stone about to be
+// thrown (aim / AI turn) still does.
 export function stonesLeft(state, team) {
   const thrown = Math.floor(state.delivery / 2) +
-    ((state.delivery % 2 === 1 && throwerFor(0, state.hammer) === team) ? 1 : 0);
-  return Math.max(0, STONES_PER_TEAM - thrown -
-    (state.phase === 'slide' && thrower(state) === team ? 0 : 0));
+    ((state.delivery % 2 === 1 && throwerFor(0, state.hammer) === team) ? 1 : 0) +
+    (state.phase === 'slide' && thrower(state) === team ? 1 : 0);
+  return Math.max(0, STONES_PER_TEAM - thrown);
 }
 export const totalDeliveries = () => STONES_PER_TEAM * 2;
 
@@ -39,6 +43,7 @@ export const totalDeliveries = () => STONES_PER_TEAM * 2;
 // opponent's shot rock for a takeout. Weight snaps to the band's middle.
 export function setCall(state, call) {
   state.call = call;
+  state.playerCall = call;   // the player's own call, restored next turn
   const c = CALLS[call];
   state.weight = (c.band[0] + c.band[1]) / 2;
   let tx = c.aimX, ty = CENTER_Y;
@@ -66,7 +71,7 @@ function beginDelivery(state) {
   state.counting = [];
   if (isPlayerTurn(state)) {
     state.phase = 'aim';
-    setCall(state, state.call || 'draw');
+    setCall(state, state.playerCall || 'draw');
     state.message = 'Your stone — call it, aim, throw.';
   } else {
     state.phase = 'ai';
@@ -133,9 +138,12 @@ function finishEnd(state) {
   state.banner = res.scorer
     ? `${res.scorer === 'crimson' ? 'YOU SCORE' : 'AI SCORES'} ${res.points}`
     : 'BLANK END';
-  state.message = res.scorer
-    ? `Hammer passes to ${otherTeam(res.scorer) === 'crimson' ? 'you' : 'the AI'}. Space for the next end.`
-    : 'No score — hammer stays. Space for the next end.';
+  const decided = state.end >= ENDS && state.score.crimson !== state.score.teal;
+  state.message = decided
+    ? 'Match decided. Space to finish.'
+    : res.scorer
+      ? `Hammer passes to ${otherTeam(res.scorer) === 'crimson' ? 'you' : 'the AI'}. Space for the next end.`
+      : 'No score — hammer stays. Space for the next end.';
   state.pendingHammer = nextHammer(state.hammer, res.scorer);
   state.events.push({ type: 'score', points: res.points });
 }
@@ -160,10 +168,12 @@ export function advanceAfterScore(state) {
 
 // One frame of match time. dt is clamped by the caller.
 export function updateMatch(state, dt) {
+  // Pause and the help overlay both freeze the match outright: no
+  // physics, no AI timer, no trail fade, no clock.
+  if (state.paused || state.help) { state.sweeping = false; return; }
   state.time += dt;
   for (const t of state.trail) t.a -= dt * 0.55;
   state.trail = state.trail.filter((t) => t.a > 0);
-  if (state.paused) return;
   if (state.phase === 'ai') {
     state.aiTimer -= dt;
     if (state.aiTimer <= 0) throwStone(state);
@@ -174,10 +184,12 @@ export function updateMatch(state, dt) {
   const mine = thrower(state) === 'crimson';
   state.sweeping = !!(delivered && delivered.moving &&
     (mine ? state.sweepHeld : state.aiSweeps && delivered.x < TEE_X));
-  // Substep so fast takeouts never tunnel through a stone.
-  const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+  // Substep so fast takeouts never tunnel through a stone. Physics time
+  // runs at SLIDE_TIME_SCALE for pacing; where stones stop is unchanged.
+  const pdt = dt * SLIDE_TIME_SCALE;
+  const steps = Math.max(1, Math.ceil(pdt / (1 / 240)));
   for (let i = 0; i < steps; i++) {
-    const ev = stepStones(state.stones, dt / steps,
+    const ev = stepStones(state.stones, pdt / steps,
       { sweepId: state.sweeping ? state.deliveredId : -1 });
     for (const e of ev) state.events.push({ type: 'click', impact: e.impact });
   }
